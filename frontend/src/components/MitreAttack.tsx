@@ -1,0 +1,206 @@
+import React, { useEffect, useState } from 'react';
+import { Download, Layers, Shield, Users, Target, Info } from 'lucide-react';
+
+interface MitreAttackProps {
+  apiBase: string;
+}
+
+export default function MitreAttack({ apiBase }: MitreAttackProps) {
+  const [techniques, setTechniques] = useState<any[]>([]);
+  const [relationships, setRelationships] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedTech, setSelectedTech] = useState<any>(null);
+  const [techRelations, setTechRelations] = useState<any[]>([]);
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      // Fetch techniques
+      const resTech = await fetch(`${apiBase}/api/techniques/`);
+      const dataTech = await resTech.ok ? await resTech.json() : [];
+      setTechniques(dataTech);
+
+      // Fetch relationships to map highlights
+      const resRel = await fetch(`${apiBase}/api/relationships/`);
+      const dataRel = await resRel.ok ? await resRel.json() : [];
+      setRelationships(dataRel);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [apiBase]);
+
+  // Group techniques by tactic
+  const tactics = [
+    "Initial Access",
+    "Execution",
+    "Persistence",
+    "Credential Access",
+    "Defense Evasion",
+    "Command and Control",
+    "Exfiltration"
+  ];
+
+  // Get active mapping count for a technique
+  const getMappingCount = (techId: string) => {
+    return relationships.filter(r => r.target_id === techId && r.target_type.toLowerCase() === "technique").length;
+  };
+
+  // Click on a technique to inspect
+  const handleTechClick = async (tech: any) => {
+    setSelectedTech(tech);
+
+    // Find all relationships targeting this technique (e.g. Actor uses Technique, Campaign uses Technique)
+    const filteredRels = relationships.filter(r => r.target_id === tech.id && r.target_type.toLowerCase() === "technique");
+
+    // Resolve actor and campaign details if possible
+    const resolved = [];
+    for (const rel of filteredRels) {
+      let label = `${rel.source_type.toUpperCase()} (ID: ${rel.source_id})`;
+      if (rel.source_type.toLowerCase() === "actor") {
+        try {
+          const res = await fetch(`${apiBase}/api/actors/${rel.source_id}`);
+          if (res.ok) {
+            const actor = await res.json();
+            label = `Actor: ${actor.name}`;
+          }
+        } catch { }
+      } else if (rel.source_type.toLowerCase() === "campaign") {
+        try {
+          const res = await fetch(`${apiBase}/api/campaigns/${rel.source_id}`);
+          if (res.ok) {
+            const camp = await res.json();
+            label = `Campaign: ${camp.name}`;
+          }
+        } catch { }
+      } else if (rel.source_type.toLowerCase() === "report") {
+        try {
+          const res = await fetch(`${apiBase}/api/reports/${rel.source_id}`);
+          if (res.ok) {
+            const rep = await res.json();
+            label = `Threat Report: ${rep.title}`;
+          }
+        } catch { }
+      }
+      resolved.append; // no-op but standard js push
+      resolved.push({ ...rel, resolvedLabel: label });
+    }
+    setTechRelations(resolved);
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+        <div>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 700 }}>MITRE ATT&CK Matrix Mapping</h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Align threat profile behaviors against standard cybersecurity tactics</p>
+        </div>
+
+        <a href={`${apiBase}/api/exports/navigator`} className="btn btn-primary" style={{ textDecoration: 'none' }} download="attack_navigator_layer.json">
+          <Download size={16} /> Export Navigator Layer
+        </a>
+      </div>
+
+      {loading ? (
+        <div className="empty-state">Structuring MITRE ATT&CK coverage maps...</div>
+      ) : (
+        <div style={{ display: 'flex', gap: '1.5rem' }}>
+
+          {/* Matrix Grid */}
+          <div style={{ flexGrow: 1, minWidth: '0' }}>
+            <div className="attack-matrix">
+              {tactics.map(tactic => {
+                const tacticTechs = techniques.filter(tech => tech.tactic.toLowerCase() === tactic.toLowerCase());
+                return (
+                  <div className="attack-tactic-col" key={tactic}>
+                    <div className="attack-tactic-header">{tactic}</div>
+
+                    {tacticTechs.map(tech => {
+                      const count = getMappingCount(tech.id);
+                      const isMapped = count > 0;
+                      let intensityClass = '';
+                      if (count >= 5) intensityClass = 'high';
+                      else if (count >= 3) intensityClass = 'medium';
+
+                      return (
+                        <div
+                          key={tech.id}
+                          className={`attack-technique-cell ${isMapped ? 'mapped' : ''} ${intensityClass}`}
+                          onClick={() => handleTechClick(tech)}
+                        >
+                          <div className="attack-technique-id">{tech.id}</div>
+                          <div style={{ fontWeight: 600 }}>{tech.name}</div>
+                          {isMapped && (
+                            <div style={{ fontSize: '0.65rem', marginTop: '0.35rem', opacity: 0.8, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                              <Layers size={10} /> {count} active mappings
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {tacticTechs.length === 0 && (
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center', padding: '1rem', border: '1px dashed var(--border-color)', borderRadius: '6px' }}>
+                        No techniques loaded
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Details inspector */}
+          {selectedTech && (
+            <div className="card" style={{ width: '400px', flexShrink: 0, alignSelf: 'flex-start', position: 'sticky', top: '90px', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', maxHeight: 'calc(100vh - 120px)', overflowY: 'auto' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>
+                <div>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', color: 'var(--accent)', fontWeight: 'bold' }}>{selectedTech.id}</span>
+                  <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginTop: '0.15rem' }}>{selectedTech.name}</h3>
+                  <span className="badge badge-secondary" style={{ fontSize: '0.6rem', marginTop: '0.35rem' }}>Tactic: {selectedTech.tactic}</span>
+                </div>
+                <button className="btn btn-secondary" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }} onClick={() => setSelectedTech(null)}>
+                  Close
+                </button>
+              </div>
+
+              <div>
+                <span className="form-label" style={{ display: 'block', marginBottom: '0.25rem' }}>Technique Description:</span>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
+                  {selectedTech.description}
+                </p>
+              </div>
+
+              <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
+                <span className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>Active Adversary Mappings:</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {techRelations.map((rel, idx) => (
+                    <div key={idx} style={{ backgroundColor: 'var(--bg-tertiary)', padding: '0.65rem', borderRadius: '6px', fontSize: '0.8rem' }}>
+                      <div style={{ fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '0.15rem' }}>
+                        {rel.resolvedLabel}
+                      </div>
+                      {rel.description && (
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
+                          Note: {rel.description}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {techRelations.length === 0 && (
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <Info size={12} /> No active threat groups or campaigns currently mapped to this behavior.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
