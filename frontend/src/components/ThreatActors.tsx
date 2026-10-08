@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Users, Plus, Target, Globe, AlertTriangle, Link as LinkIcon, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Users, Plus, Target, Globe, Link as LinkIcon, Trash2 } from 'lucide-react';
 
 interface ThreatActorsProps {
   apiBase: string;

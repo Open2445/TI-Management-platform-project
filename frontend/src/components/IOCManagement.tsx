@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Plus, Upload, Download, Globe, Shield, Activity, Calendar, MapPin, HardDrive, Trash2, Edit } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Search, Plus, Upload, Download, Globe, Shield, Activity, MapPin, Trash2, Edit } from 'lucide-react';
 
 interface IOCManagementProps {
   apiBase: string;

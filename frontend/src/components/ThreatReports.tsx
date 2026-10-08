@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { FileText, Plus, Search, Download, Trash2, Shield, Users, Eye } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FileText, Plus, Download, Trash2 } from 'lucide-react';
 
 interface ThreatReportsProps {
   apiBase: string;
@@ -10,7 +10,6 @@ export default function ThreatReports({ apiBase }: ThreatReportsProps) {
   const [iocs, setIocs] = useState<any[]>([]);
   const [actors, setActors] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
   const [selectedReport, setSelectedReport] = useState<any>(null);
 
   // Modal / Add Form State

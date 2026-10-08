@@ -1,28 +1,65 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from app import models
 
 def export_navigator_layer(
     techniques: List[models.Technique],
-    relationships: List[models.Relationship]
+    relationships: List[models.Relationship],
+    actors: Optional[List[models.ThreatActor]] = None,
+    campaigns: Optional[List[models.Campaign]] = None,
+    reports: Optional[List[models.Report]] = None
 ) -> Dict[str, Any]:
-    # 1. Count occurrences of each technique in relationships
+    """
+    Exports a compliant MITRE ATT&CK Navigator Layer JSON (spec v4.5).
+    Counts relationship occurrences for each technique and assigns
+    heat-map scores, colors, comments, and tactic mappings.
+    """
+    # Build entity name lookup maps
+    actor_map = {str(a.id): a.name for a in (actors or [])}
+    campaign_map = {str(c.id): c.name for c in (campaigns or [])}
+    report_map = {str(r.id): r.title for r in (reports or [])}
+
+    # 1. Count occurrences of each technique in relationships (handling both target and source mappings)
     tech_counts = {}
     tech_comments = {}
     
-    # We gather comment snippets (e.g., "Used by APT29") from relationships
     for rel in relationships:
-        target_id = rel.target_id
-        if rel.target_type.lower() == "technique":
-            tech_counts[target_id] = tech_counts.get(target_id, 0) + 1
-            
-            # Formulate comment
-            src_desc = f"{rel.source_type.title()} {rel.source_id}"
-            if rel.description:
-                src_desc += f" ({rel.description})"
-            comments = tech_comments.get(target_id, [])
-            if len(comments) < 5:  # cap at 5 comments
-                comments.append(src_desc)
-            tech_comments[target_id] = comments
+        source_is_tech = rel.source_type and rel.source_type.lower() == "technique"
+        target_is_tech = rel.target_type and rel.target_type.lower() == "technique"
+
+        if target_is_tech:
+            tech_id = rel.target_id
+            other_type = (rel.source_type or "").lower()
+            other_id = str(rel.source_id)
+        elif source_is_tech:
+            tech_id = rel.source_id
+            other_type = (rel.target_type or "").lower()
+            other_id = str(rel.target_id)
+        else:
+            continue
+
+        tech_counts[tech_id] = tech_counts.get(tech_id, 0) + 1
+        
+        # Resolve human-readable name for linked entity
+        if other_type == "actor" and other_id in actor_map:
+            entity_label = f"Actor: {actor_map[other_id]}"
+        elif other_type == "campaign" and other_id in campaign_map:
+            entity_label = f"Campaign: {campaign_map[other_id]}"
+        elif other_type == "report" and other_id in report_map:
+            entity_label = f"Report: {report_map[other_id]}"
+        else:
+            entity_label = f"{other_type.title()} {other_id}".strip()
+
+        desc_parts = [entity_label]
+        if rel.relationship_type:
+            desc_parts.append(f"[{rel.relationship_type}]")
+        if rel.description:
+            desc_parts.append(f"({rel.description})")
+        comment_entry = " ".join(desc_parts)
+
+        comments = tech_comments.get(tech_id, [])
+        if len(comments) < 5 and comment_entry not in comments:
+            comments.append(comment_entry)
+        tech_comments[tech_id] = comments
 
     # 2. Build technique mappings
     mapped_techniques = []
@@ -31,7 +68,7 @@ def export_navigator_layer(
         tech_id = tech.id
         count = tech_counts.get(tech_id, 0)
         
-        # Color coding: Green/Emerald for frequent, Blue for moderate, Amber for single, Grey for none
+        # Color coding: Green/Emerald for frequent, Blue for moderate, Amber for low
         if count >= 5:
             color = "#10b981"  # Emerald
         elif count >= 3:
@@ -39,27 +76,33 @@ def export_navigator_layer(
         elif count >= 1:
             color = "#f59e0b"  # Amber
         else:
-            continue  # only show mapped techniques in the Navigator layer, or default them
+            continue  # only show mapped techniques in the Navigator layer
             
         comments = tech_comments.get(tech_id, [])
-        comment_str = f"Mapped {count} times. " + "; ".join(comments)
+        comment_str = f"Mapped {count} time{'s' if count != 1 else ''}. " + "; ".join(comments)
 
-        # Tactic names must be lowercase and hyphenated in navigator (e.g. "initial-access")
-        tactic_id = tech.tactic.lower().replace(" ", "-").replace("_", "-")
-        
-        mapped_techniques.append({
+        tech_item: Dict[str, Any] = {
             "techniqueID": tech_id,
-            "tactic": tactic_id,
             "score": count,
             "color": color,
             "comment": comment_str,
             "enabled": True
-        })
+        }
 
-    # Return standard Navigator Layer JSON
+        # Tactic names must be lowercase and hyphenated in navigator (e.g. "initial-access")
+        if tech.tactic:
+            tech_item["tactic"] = tech.tactic.strip().lower().replace(" ", "-").replace("_", "-")
+
+        mapped_techniques.append(tech_item)
+
+    # Return standard Navigator Layer JSON conforming to MITRE ATT&CK Navigator Spec v4.5
     return {
         "name": "Threat Intelligence Coverage Layer",
-        "version": "4.5",
+        "versions": {
+            "attack": "16",
+            "navigator": "5.1.0",
+            "layer": "4.5"
+        },
         "domain": "enterprise-attack",
         "description": "Enterprise ATT&CK technique coverage automatically generated from Threat Intel Platform.",
         "filters": {
@@ -68,6 +111,7 @@ def export_navigator_layer(
                 "Linux",
                 "macOS",
                 "Network",
+                "PRE",
                 "Containers",
                 "IaaS"
             ]

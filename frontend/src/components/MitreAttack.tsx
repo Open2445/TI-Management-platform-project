@@ -1,9 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import { Download, Layers, Shield, Users, Target, Info } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Download, Layers, Info, ExternalLink, Copy, Check, Filter } from 'lucide-react';
 
 interface MitreAttackProps {
   apiBase: string;
 }
+
+const ALL_TACTICS = [
+  "Initial Access",
+  "Execution",
+  "Persistence",
+  "Privilege Escalation",
+  "Defense Evasion",
+  "Credential Access",
+  "Discovery",
+  "Lateral Movement",
+  "Collection",
+  "Command and Control",
+  "Exfiltration",
+  "Impact",
+  "Reconnaissance",
+  "Resource Development"
+];
 
 export default function MitreAttack({ apiBase }: MitreAttackProps) {
   const [techniques, setTechniques] = useState<any[]>([]);
@@ -11,18 +28,22 @@ export default function MitreAttack({ apiBase }: MitreAttackProps) {
   const [loading, setLoading] = useState(true);
   const [selectedTech, setSelectedTech] = useState<any>(null);
   const [techRelations, setTechRelations] = useState<any[]>([]);
+  const [exporting, setExporting] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [downloadSuccess, setDownloadSuccess] = useState(false);
+  const [showAllTactics, setShowAllTactics] = useState(false);
 
   const fetchData = async () => {
     try {
       setLoading(true);
       // Fetch techniques
       const resTech = await fetch(`${apiBase}/api/techniques/`);
-      const dataTech = await resTech.ok ? await resTech.json() : [];
+      const dataTech = resTech.ok ? await resTech.json() : [];
       setTechniques(dataTech);
 
       // Fetch relationships to map highlights
       const resRel = await fetch(`${apiBase}/api/relationships/`);
-      const dataRel = await resRel.ok ? await resRel.json() : [];
+      const dataRel = resRel.ok ? await resRel.json() : [];
       setRelationships(dataRel);
     } catch (err) {
       console.error(err);
@@ -35,75 +56,192 @@ export default function MitreAttack({ apiBase }: MitreAttackProps) {
     fetchData();
   }, [apiBase]);
 
-  // Group techniques by tactic
-  const tactics = [
-    "Initial Access",
-    "Execution",
-    "Persistence",
-    "Credential Access",
-    "Defense Evasion",
-    "Command and Control",
-    "Exfiltration"
-  ];
+  // Determine active tactics from loaded techniques
+  const activeTacticsSet = new Set(
+    techniques.map(t => t.tactic?.trim()).filter(Boolean)
+  );
 
-  // Get active mapping count for a technique
+  // Filter tactics based on user preference
+  const visibleTactics = showAllTactics
+    ? ALL_TACTICS
+    : ALL_TACTICS.filter(t => activeTacticsSet.has(t) || techniques.some(tech => tech.tactic?.toLowerCase() === t.toLowerCase()));
+
+  // Get active mapping count for a technique (checking both target and source mappings)
   const getMappingCount = (techId: string) => {
-    return relationships.filter(r => r.target_id === techId && r.target_type.toLowerCase() === "technique").length;
+    return relationships.filter(
+      r => (r.target_id === techId && r.target_type?.toLowerCase() === "technique") ||
+           (r.source_id === techId && r.source_type?.toLowerCase() === "technique")
+    ).length;
   };
 
   // Click on a technique to inspect
   const handleTechClick = async (tech: any) => {
     setSelectedTech(tech);
 
-    // Find all relationships targeting this technique (e.g. Actor uses Technique, Campaign uses Technique)
-    const filteredRels = relationships.filter(r => r.target_id === tech.id && r.target_type.toLowerCase() === "technique");
+    // Find all relationships involving this technique
+    const filteredRels = relationships.filter(
+      r => (r.target_id === tech.id && r.target_type?.toLowerCase() === "technique") ||
+           (r.source_id === tech.id && r.source_type?.toLowerCase() === "technique")
+    );
 
-    // Resolve actor and campaign details if possible
+    // Resolve human-readable labels for linked entities
     const resolved = [];
     for (const rel of filteredRels) {
-      let label = `${rel.source_type.toUpperCase()} (ID: ${rel.source_id})`;
-      if (rel.source_type.toLowerCase() === "actor") {
+      const isTarget = rel.target_id === tech.id && rel.target_type?.toLowerCase() === "technique";
+      const otherType = (isTarget ? rel.source_type : rel.target_type)?.toLowerCase() || "";
+      const otherId = isTarget ? rel.source_id : rel.target_id;
+
+      let label = `${otherType.toUpperCase()} (ID: ${otherId})`;
+      if (otherType === "actor") {
         try {
-          const res = await fetch(`${apiBase}/api/actors/${rel.source_id}`);
+          const res = await fetch(`${apiBase}/api/actors/${otherId}`);
           if (res.ok) {
             const actor = await res.json();
             label = `Actor: ${actor.name}`;
           }
         } catch { }
-      } else if (rel.source_type.toLowerCase() === "campaign") {
+      } else if (otherType === "campaign") {
         try {
-          const res = await fetch(`${apiBase}/api/campaigns/${rel.source_id}`);
+          const res = await fetch(`${apiBase}/api/campaigns/${otherId}`);
           if (res.ok) {
             const camp = await res.json();
             label = `Campaign: ${camp.name}`;
           }
         } catch { }
-      } else if (rel.source_type.toLowerCase() === "report") {
+      } else if (otherType === "report") {
         try {
-          const res = await fetch(`${apiBase}/api/reports/${rel.source_id}`);
+          const res = await fetch(`${apiBase}/api/reports/${otherId}`);
           if (res.ok) {
             const rep = await res.json();
             label = `Threat Report: ${rep.title}`;
           }
         } catch { }
+      } else if (otherType === "ioc") {
+        try {
+          const res = await fetch(`${apiBase}/api/iocs/${otherId}`);
+          if (res.ok) {
+            const ioc = await res.json();
+            label = `IOC: ${ioc.value} (${ioc.type})`;
+          }
+        } catch { }
       }
-      resolved.append; // no-op but standard js push
       resolved.push({ ...rel, resolvedLabel: label });
     }
     setTechRelations(resolved);
   };
 
+  // Safe file export using Blob to work across any domain or origin
+  const handleExportLayer = async () => {
+    try {
+      setExporting(true);
+      const res = await fetch(`${apiBase}/api/exports/navigator`);
+      if (!res.ok) throw new Error("Failed to export layer from server");
+      const data = await res.json();
+      
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "attack_navigator_layer.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setDownloadSuccess(true);
+      setTimeout(() => setDownloadSuccess(false), 3000);
+    } catch (err: any) {
+      alert(`Export error: ${err.message}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // Copy layer JSON directly to clipboard
+  const handleCopyJSON = async () => {
+    try {
+      const res = await fetch(`${apiBase}/api/exports/navigator`);
+      if (!res.ok) throw new Error("Failed to fetch layer JSON");
+      const data = await res.json();
+      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 3000);
+    } catch (err: any) {
+      alert(`Clipboard copy failed: ${err.message}`);
+    }
+  };
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+      {/* Header & Actions Bar */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h2 style={{ fontSize: '1.5rem', fontWeight: 700 }}>MITRE ATT&CK Matrix Mapping</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Align threat profile behaviors against standard cybersecurity tactics</p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+            Map threat actor behaviors and export compatible layers directly to the official MITRE ATT&CK Navigator.
+          </p>
         </div>
 
-        <a href={`${apiBase}/api/exports/navigator`} className="btn btn-primary" style={{ textDecoration: 'none' }} download="attack_navigator_layer.json">
-          <Download size={16} /> Export Navigator Layer
-        </a>
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            className="btn btn-secondary"
+            onClick={() => setShowAllTactics(!showAllTactics)}
+            title="Toggle between active tactics and all 14 Enterprise tactics"
+          >
+            <Filter size={15} /> {showAllTactics ? "Showing All 14 Tactics" : "Showing Active Tactics"}
+          </button>
+
+          <button
+            className="btn btn-secondary"
+            onClick={handleCopyJSON}
+            title="Copy formatted Navigator Layer JSON to clipboard"
+          >
+            {copied ? <Check size={15} style={{ color: 'var(--success)' }} /> : <Copy size={15} />}
+            {copied ? "JSON Copied!" : "Copy JSON"}
+          </button>
+
+          <button
+            className="btn btn-primary"
+            onClick={handleExportLayer}
+            disabled={exporting}
+            title="Download attack_navigator_layer.json compliant with Navigator spec v4.5"
+          >
+            {downloadSuccess ? <Check size={16} /> : <Download size={16} />}
+            {downloadSuccess ? "Layer Exported!" : exporting ? "Exporting..." : "Export Navigator Layer"}
+          </button>
+
+          <a
+            href="https://mitre-attack.github.io/attack-navigator/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-secondary"
+            style={{ textDecoration: 'none' }}
+            title="Open official MITRE ATT&CK Navigator in a new tab"
+          >
+            <ExternalLink size={15} /> Open MITRE Navigator
+          </a>
+        </div>
+      </div>
+
+      {/* Info Banner on how to use with MITRE ATT&CK Navigator */}
+      <div style={{
+        backgroundColor: 'rgba(59, 130, 246, 0.08)',
+        border: '1px solid rgba(59, 130, 246, 0.25)',
+        borderRadius: '8px',
+        padding: '0.75rem 1rem',
+        marginBottom: '1.5rem',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        fontSize: '0.85rem',
+        color: 'var(--text-secondary)'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <Info size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+          <span>
+            <strong>How to use with ATT&CK Navigator:</strong> Click <em>Export Navigator Layer</em> to download <code style={{ color: 'var(--accent)' }}>attack_navigator_layer.json</code>, then in the <a href="https://mitre-attack.github.io/attack-navigator/" target="_blank" rel="noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>MITRE Navigator web app</a>, click <strong>Open Existing Layer &gt; Upload from local</strong> to view coverage heat-maps.
+          </span>
+        </div>
       </div>
 
       {loading ? (
@@ -114,8 +252,10 @@ export default function MitreAttack({ apiBase }: MitreAttackProps) {
           {/* Matrix Grid */}
           <div style={{ flexGrow: 1, minWidth: '0' }}>
             <div className="attack-matrix">
-              {tactics.map(tactic => {
-                const tacticTechs = techniques.filter(tech => tech.tactic.toLowerCase() === tactic.toLowerCase());
+              {visibleTactics.map(tactic => {
+                const tacticTechs = techniques.filter(
+                  tech => tech.tactic?.trim().toLowerCase() === tactic.toLowerCase()
+                );
                 return (
                   <div className="attack-tactic-col" key={tactic}>
                     <div className="attack-tactic-header">{tactic}</div>
@@ -137,7 +277,7 @@ export default function MitreAttack({ apiBase }: MitreAttackProps) {
                           <div style={{ fontWeight: 600 }}>{tech.name}</div>
                           {isMapped && (
                             <div style={{ fontSize: '0.65rem', marginTop: '0.35rem', opacity: 0.8, display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                              <Layers size={10} /> {count} active mappings
+                              <Layers size={10} /> {count} active mapping{count !== 1 ? 's' : ''}
                             </div>
                           )}
                         </div>

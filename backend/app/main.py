@@ -5,7 +5,7 @@ from datetime import datetime
 
 from fastapi import FastAPI, Depends, HTTPException, File, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import Response, StreamingResponse, JSONResponse
 from sqlalchemy.orm import Session
 
 from app import models, schemas, crud
@@ -356,9 +356,17 @@ def get_stix_export_bundle(db: Session = Depends(get_db)):
 def get_navigator_layer(db: Session = Depends(get_db)):
     techniques = db.query(models.Technique).all()
     relationships = db.query(models.Relationship).all()
+    actors = db.query(models.ThreatActor).all()
+    campaigns = db.query(models.Campaign).all()
+    reports = db.query(models.Report).all()
     
-    navigator_layer = export_navigator_layer(techniques, relationships)
-    return navigator_layer
+    navigator_layer = export_navigator_layer(
+        techniques, relationships, actors=actors, campaigns=campaigns, reports=reports
+    )
+    return JSONResponse(
+        content=navigator_layer,
+        headers={"Content-Disposition": 'attachment; filename="attack_navigator_layer.json"'}
+    )
 
 # ==================== DATA SEEDING ENDPOINT ====================
 

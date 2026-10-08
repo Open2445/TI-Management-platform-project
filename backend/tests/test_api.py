@@ -88,8 +88,12 @@ def test_stix_export():
 def test_navigator_export():
     response = client.get("/api/exports/navigator")
     assert response.status_code == 200
+    assert "attachment" in response.headers.get("content-disposition", "")
     data = response.json()
     assert data["domain"] == "enterprise-attack"
+    assert "versions" in data
+    assert data["versions"]["layer"] == "4.5"
+    assert "techniques" in data
 
 def test_create_yara_rule():
     payload = {

@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AegisThreat — Project Deconstruction & Interview Study Guide</title>
+<style>
+  :root{
+    --bg:#0b0f19; --bg2:#101725; --bg3:#161f33; --card:#121a2b;
+    --border:#243049; --text:#e6edf7; --text2:#9fb0c9; --muted:#6b7c99;
+    --accent:#00f0ff; --accent2:#3b82f6; --amber:#f59e0b; --emerald:#10b981;
+    --rose:#f43f5e; --purple:#a78bfa; --good:#22c55e; --warn:#f59e0b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1200px 600px at 80% -10%,#15233f 0%,var(--bg) 55%);
+    color:var(--text);line-height:1.65;font-size:16px;
+  }
+  a{color:var(--accent);text-decoration:none}
+  .wrap{display:flex;max-width:1280px;margin:0 auto}
+  /* Sidebar */
+  nav.side{
+    position:sticky;top:0;align-self:flex-start;height:100vh;width:260px;
+    padding:26px 18px;border-right:1px solid var(--border);overflow-y:auto;flex:0 0 260px;
+    background:linear-gradient(180deg,#0c1322,#0b0f19);
+  }
+  nav.side h2{font-size:13px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:14px}
+  nav.side a{display:block;color:var(--text2);padding:8px 10px;border-radius:8px;font-size:14px;margin-bottom:3px;transition:.15s}
+  nav.side a:hover{background:var(--bg3);color:var(--text)}
+  nav.side a.active{background:linear-gradient(90deg,#0e2d3a,#0b0f19);color:var(--accent);border-left:3px solid var(--accent)}
+  /* Main */
+  main{flex:1;padding:40px 48px 120px;min-width:0}
+  section{margin-bottom:64px;scroll-margin-top:20px}
+  h1{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:-.5px}
+  h1 .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:1px;color:#0b0f19;background:var(--accent);padding:3px 10px;border-radius:20px;vertical-align:middle;margin-left:8px}
+  h2{font-size:25px;margin-bottom:18px;font-weight:800;display:flex;align-items:center;gap:10px}
+  h2 .num{font-size:14px;color:var(--accent);border:1px solid var(--accent);border-radius:50%;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px}
+  h3{font-size:18px;margin:18px 0 8px;color:#cfe3ff;font-weight:700}
+  p{color:var(--text2);margin-bottom:12px}
+  .lead{font-size:18px;color:var(--text);max-width:780px}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:18px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:1000px){.g2,.g3,.g4{grid-template-columns:1fr}nav.side{display:none}main{padding:24px}}
+  .pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px;border:1px solid var(--border);color:var(--text2);margin:2px}
+  .pill.b{color:var(--accent2);border-color:var(--accent2)}
+  .pill.g{color:var(--emerald);border-color:var(--emerald)}
+  .pill.a{color:var(--amber);border-color:var(--amber)}
+  .pill.r{color:var(--rose);border-color:var(--rose)}
+  .pill.p{color:var(--purple);border-color:var(--purple)}
+  code{background:#0a1422;border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-family:"Cascadia Code",Consolas,monospace;font-size:14px;color:#9fe8ff}
+  pre{background:#0a1422;border:1px solid var(--border);border-radius:10px;padding:16px;overflow:auto;font-size:13.5px;color:#bfe9ff;line-height:1.5}
+  pre .c{color:var(--muted)} pre .k{color:var(--purple)} pre .s{color:var(--emerald)} pre .n{color:var(--amber)}
+  .callout{border-left:4px solid var(--accent);background:#0e1a2b;border-radius:0 10px 10px 0;padding:14px 18px;margin:14px 0}
+  .callout.warn{border-color:var(--amber);background:#1d1708}
+  .callout.good{border-color:var(--emerald);background:#0c1d15}
+  .callout b{color:var(--text)}
+  ul.tight li{margin-bottom:6px}
+  /* mindmap nodes */
+  .mm{position:relative;width:100%;height:430px}
+  .node{position:absolute;border:1px solid var(--border);background:var(--bg3);border-radius:12px;padding:10px 14px;font-size:13px;font-weight:700;color:var(--text);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+  .node small{display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px}
+  .node.frontend{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+  .node.backend{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .node.db{border-color:var(--emerald);box-shadow:0 0 0 1px var(--emerald) inset}
+  .node.tool{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple) inset}
+  .node.deploy{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset}
+  svg.link{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  /* entity cards */
+  .ent{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--card)}
+  .ent .t{font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .ent .dot{width:10px;height:10px;border-radius:50%}
+  .ent ul{list-style:none;font-size:13px;color:var(--text2)}
+  .ent ul li{padding:2px 0;border-bottom:1px dashed #1c2a33}
+  .ent ul li:last-child{border:0}
+  /* quiz */
+  .q{border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px;background:var(--card)}
+  .q .qt{font-weight:700;margin-bottom:10px}
+  .opt{display:block;padding:10px 14px;border:1px solid var(--border);border-radius:9px;margin-bottom:8px;cursor:pointer;transition:.12s;color:var(--text2)}
+  .opt:hover{border-color:var(--accent)}
+  .opt.right{background:#0c1d15;border-color:var(--emerald);color:#bff5d6}
+  .opt.wrong{background:#1d1015;border-color:var(--rose);color:#ffc9d4}
+  .opt.sel{outline:2px solid var(--accent)}
+  .q .exp{margin-top:10px;font-size:14px;color:var(--text2);display:none}
+  .q .exp.show{display:block}
+  .score{font-weight:800;font-size:20px;color:var(--accent)}
+  details{border:1px solid var(--border);border-radius:12px;padding:0 16px;margin-bottom:12px;background:var(--card)}
+  details summary{cursor:pointer;font-weight:700;padding:14px 0;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details summary:before{content:"+";color:var(--accent);font-weight:800;margin-right:10px}
+  details[open] summary:before{content:"\2013"}
+  details .ans{padding:0 0 16px;color:var(--text2)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin:10px 0}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .btn{display:inline-block;background:var(--accent);color:#04121a;font-weight:800;padding:10px 18px;border-radius:9px;border:0;cursor:pointer;font-size:14px}
+  .btn:hover{filter:brightness(1.08)}
+  .tagrow{margin:10px 0}
+  .kbd{font-family:monospace;background:#0a1422;border:1px solid var(--border);border-radius:5px;padding:1px 6px}
+  .footer{color:var(--muted);font-size:13px;border-top:1px solid var(--border);padding-top:20px;margin-top:40px}
+  .hlgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="side">
+    <h2>Study Guide</h2>
+    <a href="#pitch">1. The Pitch (say it as yours)</a>
+    <a href="#problem">2. Problem it solves</a>
+    <a href="#arch">3. Architecture mindmap</a>
+    <a href="#datamodel">4. Data model</a>
+    <a href="#features">5. Features breakdown</a>
+    <a href="#engine">6. Under the hood</a>
+    <a href="#interview">7. Interview Q&amp;A</a>
+    <a href="#mnemonic">8. Memory aids</a>
+    <a href="#quiz">9. Self-quiz</a>
+    <a href="#roadmap">10. Improvements to mention</a>
+  </nav>
+
+  <main>
+    <section id="top">
+      <h1>AegisThreat — Threat Intelligence Platform<span class="tag">STUDY GUIDE</span></h1>
+      <p class="lead">A deconstruction of the project you built, written so you understand <b>every layer</b> and can explain it confidently as your own work. Read top to bottom once, then use the quiz + mnemonics to lock it in.</p>
+      <div class="tagrow">
+        <span class="pill b">React 18 + TypeScript + Vite</span>
+        <span class="pill">FastAPI (Python)</span>
+        <span class="pill g">SQLAlchemy + Postgres/SQLite</span>
+        <span class="pill p">STIX 2.1 · MITRE ATT&amp;CK · ReportLab</span>
+        <span class="pill a">Docker Compose</span>
+      </div>
+    </section>
+
+    <!-- 1 PITCH -->
+    <section id="pitch">
+      <h2><span class="num">1</span>The Elevator Pitch — how to say it as YOURS</h2>
+      <div class="card">
+        <p>Memorize this shape of sentence. In an interview you should be able to say it naturally without reading:</p>
+        <div class="callout good">
+          <b>"AegisThreat is a full-stack Threat Intelligence Management Platform I built for cybersecurity analysts.
+          The pain point is that SOC analysts juggle malicious indicators — IPs, domains, file hashes — across scattered feeds and spreadsheets, and have no easy way to see how those indicators connect to threat groups, campaigns, and attack techniques. My platform centralizes all of that, lets analysts enrich and score indicators, draws the relationships as an interactive graph, and exports the intelligence in standard formats (STIX 2.1, MITRE ATT&amp;CK Navigator) and PDF reports that other tools and teams can consume."</b>
+        </div>
+        <p class="muted">Three beats to any answer: <b>(1) what it is</b>, <b>(2) the problem</b>, <b>(3) the outcome</b>. Keep that rhythm for every feature question too.</p>
+      </div>
+    </section>
+
+    <!-- 2 PROBLEM -->
+    <section id="problem">
+      <h2><span class="num">2</span>The Problem It Solves</h2>
+      <div class="grid g3">
+        <div class="card">
+          <h3>Scattered intelligence</h3>
+          <p>IOCs live in CSVs, emails, and vendor feeds. No single source of truth, no easy search or dedupe.</p>
+        </div>
+        <div class="card">
+          <h3>Invisible relationships</h3>
+          <p>An IP is only useful when you know it belongs to APT29's campaign using technique T1071. Linking is manual and lost in spreadsheets.</p>
+        </div>
+        <div class="card">
+          <h3>Interoperability gap</h3>
+          <p>Other tools speak STIX and MITRE ATT&amp;CK. Without export, your hard work stays trapped in one app.</p>
+        </div>
+      </div>
+      <div class="callout">
+        <b>One-line version:</b> "It turns a pile of disconnected threat data into a queryable, linked, shareable knowledge base for a SOC."
+      </div>
+    </section>
+
+    <!-- 3 ARCHITECTURE MINDMAP -->
+    <section id="arch">
+      <h2><span class="num">3</span>Architecture Mindmap</h2>
+      <p>The system is three tiers plus two "output" capabilities. The frontend never touches the database — it only calls REST endpoints on the backend, which owns all data logic.</p>
+      <div class="card">
+        <div class="mm">
+          <svg class="link">
+            <line x1="130" y1="70" x2="430" y2="70" stroke="#3b82f6" stroke-width="2"/>
+            <line x1="560" y1="70" x2="430" y2="70" stroke="#00f0ff" stroke-width="2"/>
+            <line x1="560" y1="70" x2="560" y2="160" stroke="#10b981" stroke-width="2"/>
+            <line x1="560" y1="70" x2="300" y2="170" stroke="#a78bfa" stroke-width="2" stroke-dasharray="5 4"/>
+            <line x1="560" y1="200" x2="300" y2="240" stroke="#a78bfa" stroke-width="2" stroke-dasharray="5 4"/>
+            <line x1="560" y1="70" x2="820" y2="170" stroke="#f59e0b" stroke-width="2"/>
+          </svg>
+          <div class="node frontend" style="left:10px;top:40px;width:240px">
+            FRONTEND — React 18 + TS<small>7-tab SPA (Vite). Talks to API via fetch().</small>
+          </div>
+          <div class="node backend" style="left:430px;top:40px;width:250px">
+            BACKEND — FastAPI<small>REST API under /api. Pydantic validation, CORS enabled, auto Swagger docs at /docs.</small>
+          </div>
+          <div class="node db" style="left:430px;top:160px;width:250px">
+            DATABASE — SQLAlchemy ORM<small>Postgres in Docker, SQLite fallback. 8 tables.</small>
+          </div>
+          <div class="node tool" style="left:20px;top:200px;width:260px">
+            OUTPUT MODULES<small>STIX 2.1 exporter · MITRE Navigator layer · ReportLab PDF generator · enrichment engine</small>
+          </div>
+          <div class="node deploy" style="left:690px;top:140px;width:200px">
+            DEPLOY<small>Docker Compose: 3 containers (web, api, postgres).</small>
+          </div>
+        </div>
+      </div>
+      <div class="grid g4" style="margin-top:8px">
+        <div class="card"><h3>Frontend</h3><p class="muted">React + TypeScript + Vite, lucide-react icons. One <code>App.tsx</code> switches between 7 feature tabs. <code>API_BASE = http://localhost:8000</code>.</p></div>
+        <div class="card"><h3>Backend</h3><p class="muted">FastAPI app with routers grouped by entity (iocs, actors, campaigns, techniques, yara, relationships, reports). Tables auto-created on startup.</p></div>
+        <div class="card"><h3>Data layer</h3><p class="muted">SQLAlchemy 2.0 ORM. <code>get_db()</code> dependency injects a session per request. Config via pydantic-settings + <code>.env</code>.</p></div>
+        <div class="card"><h3>Standards</h3><p class="muted">STIX 2.1 (OASIS) for sharing; MITRE ATT&amp;CK for technique mapping; PDF for human reports.</p></div>
+      </div>
+      <div class="callout">
+        <b>Interview phrasing:</b> "I separated concerns into a thin React client and a FastAPI service that owns all business logic and persistence. The frontend is purely presentational and talks REST — that keeps the API reusable by other clients (CLI, integrations) later."
+      </div>
+    </section>
+
+    <!-- 4 DATA MODEL -->
+    <section id="datamodel">
+      <h2><span class="num">4</span>The Data Model — the heart of the system</h2>
+      <p>Eight tables. The single most important design idea: <b>one generic <code>Relationship</code> table</b> acts as an edge between <i>any</i> two entity types. That is what powers the graph and the cross-linking everywhere else.</p>
+
+      <div class="grid g4">
+        <div class="ent">
+          <div class="t"><span class="dot" style="background:var(--rose)"></span>IOC</div>
+          <ul>
+            <li>value (unique)</li>
+            <li>type: ipv4/ipv6/domain/url/email/file_hash</li>
+            <li>confidence (0-100)</li>
+            <li>source_reliability A–F</li>
+            <li>sightings_count</li>
+            <li>tags[], enrichment_data{}</li>
+          </ul>
+        </div>
+        <div class="ent">
+          <div class="t"><span class="dot" style="background:var(--amber)"></span>ThreatActor</div>
+          <ul>
+            <li>name (unique)</li>
+            <li>country, motivation</li>
+            <li>sophistication</li>
+            <li>aliases[]</li>
+            <li>has many Campaigns</li>
+          </ul>
+        </div>
+        <div class="ent">
+          <div class="t"><span class="dot" style="background:var(--emerald)"></span>Campaign</div>
+          <ul>
+            <li>name, description</li>
+            <li>first_seen / last_seen</li>
+            <li>threat_actor_id (FK)</li>
+          </ul>
+        </div>
+        <div class="ent">
+          <div class="t"><span class="dot" style="background:var(--accent)"></span>Technique</div>
+          <ul>
+            <li>id (e.g. T1059) PK</li>
+            <li>name</li>
+            <li>tactic (e.g. Execution)</li>
+            <li>MITRE ATT&amp;CK entry</li>
+          </ul>
+        </div>
+        <div class="ent">
+          <div class="t"><span class="dot" style="background:var(--purple)"></span>YaraRule</div>
+          <ul>
+            <li>name (unique)</li>
+            <li>rule_content (text)</li>
+            <li>category</li>
+          </ul>
+        </div>
+        <div class="ent">
+          <div class="t"><span class="dot" style="background:var(--accent2)"></span>Report</div>
+          <ul>
+            <li>title, summary, content</li>
+            <li>links to IOCs &amp; Actors</li>
+            <li>renders to PDF</li>
+          </ul>
+        </div>
+        <div class="ent" style="border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset">
+          <div class="t"><span class="dot" style="background:#fff"></span>Relationship</div>
+          <ul>
+            <li>source_id + source_type</li>
+            <li>target_id + target_type</li>
+            <li>relationship_type</li>
+            <li>connects ANY 2 entities</li>
+          </ul>
+        </div>
+        <div class="ent">
+          <div class="t"><span class="dot" style="background:var(--muted)"></span>AuditLog</div>
+          <ul>
+            <li>action: CREATE/UPDATE/DELETE/ENRICH</li>
+            <li>entity_type + entity_id</li>
+            <li>change_summary</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>The Relationship backbone (the key insight)</h3>
+      <div class="card">
+        <svg viewBox="0 0 680 200" style="width:100%;height:auto">
+          <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#00f0ff"/></marker></defs>
+          <!-- central edge table -->
+          <rect x="280" y="70" width="120" height="60" rx="10" fill="#0e1a2b" stroke="#00f0ff"/>
+          <text x="340" y="95" fill="#cfe3ff" font-size="13" font-weight="700" text-anchor="middle">RELATIONSHIP</text>
+          <text x="340" y="113" fill="#6b7c99" font-size="10" text-anchor="middle">generic edge table</text>
+          <!-- entity nodes -->
+          <g fill="#101725" stroke="#f43f5e"><rect x="30" y="20" width="90" height="40" rx="8"/><text x="75" y="44" fill="#e6edf7" font-size="12" text-anchor="middle">IOC</text></g>
+          <g fill="#101725" stroke="#f59e0b"><rect x="30" y="140" width="90" height="40" rx="8"/><text x="75" y="164" fill="#e6edf7" font-size="12" text-anchor="middle">Actor</text></g>
+          <g fill="#101725" stroke="#3b82f6"><rect x="560" y="20" width="90" height="40" rx="8"/><text x="605" y="44" fill="#e6edf7" font-size="12" text-anchor="middle">Campaign</text></g>
+          <g fill="#101725" stroke="#00f0ff"><rect x="560" y="140" width="90" height="40" rx="8"/><text x="605" y="164" fill="#e6edf7" font-size="12" text-anchor="middle">Technique</text></g>
+          <g fill="#101725" stroke="#a78bfa"><rect x="300" y="160" width="80" height="38" rx="8"/><text x="340" y="183" fill="#e6edf7" font-size="11" text-anchor="middle">Report</text></g>
+          <!-- links -->
+          <line x1="120" y1="40" x2="280" y2="85" stroke="#00f0ff" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line x1="120" y1="160" x2="280" y2="115" stroke="#00f0ff" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line x1="560" y1="40" x2="400" y2="85" stroke="#00f0ff" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line x1="560" y1="160" x2="400" y2="115" stroke="#00f0ff" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line x1="340" y1="130" x2="340" y2="160" stroke="#00f0ff" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="200" y="78" fill="#6b7c99" font-size="10">indicates</text>
+          <text x="200" y="135" fill="#6b7c99" font-size="10">indicates</text>
+          <text x="470" y="78" fill="#6b7c99" font-size="10">associated-with</text>
+          <text x="470" y="135" fill="#6b7c99" font-size="10">uses</text>
+        </svg>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--rose)"></span>IOC</span>
+          <span><span class="sw" style="background:var(--amber)"></span>Actor</span>
+          <span><span class="sw" style="background:var(--accent2)"></span>Campaign</span>
+          <span><span class="sw" style="background:var(--accent)"></span>Technique</span>
+          <span><span class="sw" style="background:var(--purple)"></span>Report</span>
+        </div>
+        <p class="muted">Relationship types used: <code>indicates</code>, <code>associated-with</code>, <code>uses</code>, <code>targets</code>, <code>references</code>. Every entity type is allowed as source/target, so the graph can grow without new tables.</p>
+      </div>
+      <div class="callout good">
+        <b>Why this matters in an interview:</b> "Instead of adding a join table for every pair of entities, I modeled relationships as a single polymorphic edge table (source_type/id → target_type/id). That made the relationship graph and the STIX export trivial, because everything is 'just edges'."
+      </div>
+    </section>
+
+    <!-- 5 FEATURES -->
+    <section id="features">
+      <h2><span class="num">5</span>Feature Breakdown — what each tab does</h2>
+      <div class="grid g2">
+        <div class="card">
+          <h3>Dashboard</h3>
+          <p>One <code>GET /api/dashboard/stats</code> aggregates: total IOCs, type breakdown, <b>freshness</b> buckets (0–30 / 31–90 / 90+ days), top actors by a weight formula, ATT&amp;CK tactic coverage, recent reports, trending indicators. Frontend renders cards + the "Seed demo data" button.</p>
+        </div>
+        <div class="card">
+          <h3>IOC Management</h3>
+          <p>Full CRUD. <b>Enrichment</b> button calls an enrichment engine (GeoIP/ASN/whois/DNS/reputation). <b>Bulk import/export</b> via CSV. Pydantic validators enforce format per type (regex for IPv4/IPv6/email/domain, hex-length for hashes).</p>
+        </div>
+        <div class="card">
+          <h3>Actors &amp; Campaigns</h3>
+          <p>Catalog APT groups with country/motivation/sophistication/aliases. Campaigns link to an actor (FK cascade delete). Seeded with APT29 (Cozy Bear) and APT37 (Reaper).</p>
+        </div>
+        <div class="card">
+          <h3>MITRE ATT&amp;CK</h3>
+          <p>Store techniques (T-id, tactic). Export a <b>Navigator layer</b> JSON coloured by how many times a technique is mapped — ready to drop into MITRE's ATT&amp;CK Navigator web app.</p>
+        </div>
+        <div class="card">
+          <h3>YARA Rules</h3>
+          <p>Store detection rules (name, content, category). These are the signatures analysts deploy to endpoints/network sensors.</p>
+        </div>
+        <div class="card">
+          <h3>Relationship Graph</h3>
+          <p>Custom <b>SVG graph</b> (no library): nodes for actors/campaigns/techniques/IOCs positioned in clusters, draggable, click-to-inspect. Edges come straight from the Relationship table.</p>
+        </div>
+        <div class="card">
+          <h3>STIX 2.1 Export</h3>
+          <p><code>GET /api/exports/stix</code> emits an OASIS-standard bundle: indicators, threat-actors, campaigns, attack-patterns, and relationships with <b>deterministic UUIDs</b> so re-exports are stable.</p>
+        </div>
+        <div class="card">
+          <h3>PDF Reports</h3>
+          <p>Author a report, link IOCs + actors via relationships, then <code>/api/reports/{id}/pdf</code> compiles a clean PDF (title, exec summary, IOC table, actor table) using ReportLab.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 ENGINE -->
+    <section id="engine">
+      <h2><span class="num">6</span>Under the Hood — the clever bits</h2>
+
+      <h3>A. Confidence scoring algorithm</h3>
+      <div class="callout">
+        This is the most likely "explain the logic" question. It lives in <code>crud.py → calculate_confidence_score()</code>.
+      </div>
+      <pre><span class="c"># 1. Base score from SOURCE RELIABILITY (Admiralty scale)</span>
+A = <span class="n">85</span>  B = <span class="n">70</span>  C = <span class="n">55</span>  D = <span class="n">40</span>  E = <span class="n">25</span>  F = <span class="n">45</span>
+<span class="c"># 2. Sightings bonus: +4 per sighting, capped at +20</span>
+bonus = min((sightings - 1) * <span class="n">4</span>, <span class="n">20</span>)
+<span class="c"># 3. Age decay: 0-30d = 0,  31-90d = -10,  90+d = -25</span>
+<span class="c"># 4. Analyst validation: +15 if a human confirmed it</span>
+final = clamp(base + bonus + age_decay + validation, <span class="n">0</span>, <span class="n">100</span>)</pre>
+      <p class="muted">The score is <b>recomputed automatically</b> whenever an IOC is updated (unless an explicit confidence is passed). This is a transparent, explainable heuristic — great interview talking point about "why not just ML? Because analysts need to trust and audit the number."</p>
+
+      <h3>B. Enrichment engine</h3>
+      <p><code>enrichment.py</code> produces GeoIP, ASN, WHOIS, DNS and a reputation score. <b>Be honest in interviews:</b> it is a <i>deterministic simulation</i> (values derived from the indicator string, with a real live-DNS lookup attempt that falls back to a mock IP). It demonstrates the enrichment pipeline; in production you'd swap in MaxMind GeoLite2 / AbuseIPDB / VirusTotal. Knowing this distinction shows maturity.</p>
+
+      <h3>C. STIX export — deterministic IDs</h3>
+      <pre><span class="k">namespace</span> = uuid.UUID(<span class="s">"3d813cbb-...-ca22e4d01b1a"</span>)
+stix_id = <span class="s">"indicator--"</span> + str(uuid.uuid5(namespace, <span class="s">f"ioc:{id}"</span>))</pre>
+      <p class="muted">Using <code>uuid5</code> means the same DB row always yields the same STIX ID across exports — so other systems can dedupe. Indicator patterns follow STIX syntax, e.g. <code>[ipv4-addr:value = '1.2.3.4']</code>.</p>
+
+      <h3>D. MITRE Navigator layer</h3>
+      <p>Counts how many relationships point at each technique, then colour-codes: ≥5 mappings = emerald, 3–4 = blue, 1–2 = amber. Output is a JSON "layer" you open in the free MITRE ATT&amp;CK Navigator.</p>
+
+      <h3>E. PDF generation</h3>
+      <p>ReportLab "Platypus" builds a flowable document: styled title, metadata table, executive summary, detailed analysis, then IOC and Threat-Actor tables. Pure Python, no browser needed.</p>
+    </section>
+
+    <!-- 7 INTERVIEW -->
+    <section id="interview">
+      <h2><span class="num">7</span>Interview Q&amp;A (click to reveal)</h2>
+      <details><summary>Why did you choose FastAPI over Flask/Django?</summary>
+        <div class="ans">FastAPI gives async support, automatic interactive Swagger docs at <code>/docs</code> (huge for testing), and first-class Pydantic validation — request bodies are validated and typed automatically. Django was overkill (no need for its admin/ORM-lock-in), and Flask would mean hand-writing validation and docs. The dependency-injection <code>get_db()</code> pattern keeps DB sessions clean per request.</div>
+      </details>
+      <details><summary>Why support both Postgres and SQLite?</summary>
+        <div class="ans">Postgres is the real production store (Dockerised, concurrent, robust). SQLite is a zero-config fallback so a developer can run the backend with <code>uvicorn</code> and no external services — great DX. The switch is a single <code>DATABASE_URL</code> env var; SQLAlchemy abstracts the dialect differences.</div>
+      </details>
+      <details><summary>How do you model relationships between different entity types?</summary>
+        <div class="ans">A single polymorphic <code>Relationship</code> edge table with <code>source_type</code>/<code>source_id</code> and <code>target_type</code>/<code>target_id</code> columns. Any entity type (ioc, actor, campaign, technique, report) can link to any other. This avoids an explosion of join tables and makes the graph + STIX export uniform.</div>
+      </details>
+      <details><summary>Explain your confidence score. Why not machine learning?</summary>
+        <div class="ans">It's an explainable heuristic: base from source reliability (Admiralty A–F scale), +4/sighting (cap +20), age decay (−10 after 30d, −25 after 90d), +15 if analyst-validated, clamped 0–100, and auto-recomputed on update. I chose a transparent rule over ML deliberately — a SOC analyst must be able to audit <i>why</i> an indicator scored 78, and a rule-based score is interpretable and needs no training data.</div>
+      </details>
+      <details><summary>What is STIX and why export it?</summary>
+        <div class="ans">STIX 2.1 (OASIS standard) is the lingua franca for sharing cyber threat intelligence — indicators, threat actors, relationships, all as JSON. Exporting means another tool (SIEM, TIP, partner org) can ingest my platform's data without custom parsers. Deterministic UUIDs keep objects stable across exports for dedupe.</div>
+      </details>
+      <details><summary>What is MITRE ATT&amp;CK and how did you use it?</summary>
+        <div class="ans">MITRE ATT&amp;CK is a globally recognised knowledge base of adversary tactics and techniques (e.g. T1059 = Command &amp; Scripting Interpreter). I store techniques and link them to actors via relationships, then generate a Navigator "layer" that visualises coverage — letting a team see which tactics they can detect.</div>
+      </details>
+      <details><summary>How is the relationship graph rendered without a library?</summary>
+        <div class="ans">A hand-built SVG: nodes are positioned in type-based clusters (actors left, IOCs right, etc.), edges drawn as lines with arrow markers, nodes draggable via mouse events, and click-to-inspect filters connected edges. No external graph library — keeps the bundle small and the code fully understood.</div>
+      </details>
+      <details><summary>How would you secure this for production?</summary>
+        <div class="ans">Right now CORS is open (<code>allow_origins=["*"]</code>) and there's no auth — fine for a local demo. For prod I'd add JWT/OAuth2 auth (FastAPI has <code>security</code> helpers), lock CORS to the frontend origin, move secrets out of code into a vault, add rate limiting, and put it behind HTTPS. The AuditLog table already lays the groundwork for an audit trail.</div>
+      </details>
+    </section>
+
+    <!-- 8 MNEMONICS -->
+    <section id="mnemonic">
+      <h2><span class="num">8</span>Memory Aids</h2>
+      <div class="grid g2">
+        <div class="card">
+          <h3>IOC types</h3>
+          <p><b>"I Drive Every Useful File"</b> → <code>IPv4, IPv6, Domain, Email, URL, File_hash</code>. Six types, value validated by regex/hex-length.</p>
+        </div>
+        <div class="card">
+          <h3>Admiralty reliability scale</h3>
+          <p><b>A</b>wesome → <b>85</b>, <b>B</b>etter → <b>70</b>, <b>C</b>ommon → <b>55</b>, <b>D</b>oubtful → <b>40</b>, <b>E</b>h → <b>25</b>, <b>F</b>oggy → <b>45</b>. Higher letter = more trustworthy source.</p>
+        </div>
+        <div class="card">
+          <h3>Confidence formula order</h3>
+          <p><b>"R-S-A-V"</b> → <b>R</b>eliability base, <b>S</b>ightings bonus, <b>A</b>ge decay, <b>V</b>alidation +15. Then clamp 0–100.</p>
+        </div>
+        <div class="card">
+          <h3>Relationship verbs</h3>
+          <p><b>"T-U-I-A-R"</b> → <b>T</b>argets, <b>U</b>ses, <b>I</b>ndicates, <b>A</b>ssociated-with, <b>R</b>eferences. These are the edge labels in the graph.</p>
+        </div>
+        <div class="card">
+          <h3>The 8 tables</h3>
+          <p><b>"I Took A Crash Test Yet Realized A Risk"</b> → <b>I</b>OC, <b>T</b>hreatActor, <b>C</b>ampaign(Took→C), <b>T</b>echnique, <b>Y</b>araRule, <b>R</b>eport, <b>R</b>elationship, <b>A</b>uditLog. (Crash/Yet/Realized/A Risk = Campaign, Technique, Yara, Report, Relationship, AuditLog — close enough as a hook.)</p>
+        </div>
+        <div class="card">
+          <h3>Export standards</h3>
+          <p><b>"S-M-P"</b> → <b>S</b>TIX (machine sharing), <b>M</b>ITRE Navigator (technique coverage), <b>P</b>DF (human report). Three ways to get intelligence <i>out</i>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9 QUIZ -->
+    <section id="quiz">
+      <h2><span class="num">9</span>Self-Quiz — test before the interview</h2>
+      <p class="muted">Click an answer. Green = correct, red = wrong, then read the explanation. Aim for 9/10 cold.</p>
+      <div id="quizbox"></div>
+      <div class="card" style="text-align:center">
+        <div class="score" id="score">Score: 0 / 10</div>
+        <button class="btn" onclick="resetQuiz()">Reset quiz</button>
+      </div>
+    </section>
+
+    <!-- 10 ROADMAP -->
+    <section id="roadmap">
+      <h2><span class="num">10</span>Improvements to Mention (shows senior thinking)</h2>
+      <div class="grid g2">
+        <div class="card"><h3>Auth &amp; hardening</h3><p>Add JWT auth, restrict CORS, move secrets to env/vault, rate-limit. Currently open for local use only.</p></div>
+        <div class="card"><h3>Real enrichment</h3><p>Swap the simulated enrichment for MaxMind GeoLite2, AbuseIPDB, VirusTotal. Pipeline already exists.</p></div>
+        <div class="card"><h3>Async &amp; scale</h3><p>Move heavy exports/enrichment to background tasks (Celery/ARQ) so the API stays snappy.</p></div>
+        <div class="card"><h3>Graph library</h3><p>For large datasets, adopt a force-directed lib (Cytoscape/d3) instead of static clusters.</p></div>
+        <div class="card"><h3>Tests &amp; CI</h3><p>pytest suite exists; wire it into CI and add frontend tests.</p></div>
+        <div class="card"><h3>Search &amp; RBAC</h3><p>Full-text search (Postgres tsvector / Elasticsearch) and role-based access for analyst vs admin.</p></div>
+      </div>
+      <div class="callout warn">
+        <b>Honest framing tip:</b> Interviewers respect "here's what I built, and here's exactly where I'd take it." Saying "the enrichment is currently a deterministic mock with a live-DNS path, and I'd plug in real feeds" signals you understand production vs demo — far stronger than pretending.
+      </div>
+    </section>
+
+    <div class="footer">
+      Built as a personal study guide for the AegisThreat / TI Management Platform project. Everything here maps 1:1 to the actual code in <code>backend/app/</code> and <code>frontend/src/</code>. Re-read sections 1, 4, and 6 the night before — they cover 80% of likely questions.
+    </div>
+  </main>
+</div>
+
+<script>
+const QUIZ = [
+  {q:"Which stack is the frontend built on?",
+   o:["Vue + Webpack","React 18 + TypeScript + Vite","Angular + RxJS","Svelte + Rollup"],
+   a:1, e:"Frontend is React 18 with TypeScript, bundled by Vite, using lucide-react icons."},
+  {q:"What is the single table that powers the relationship graph and STIX export?",
+   o:["JoinTable","EdgeMap","Relationship (generic edge table)","LinkTable"],
+   a:2, e:"A polymorphic Relationship edge table (source_type/id -> target_type/id) connects any two entity types."},
+  {q:"In the confidence formula, what does source reliability 'A' map to?",
+   o:["25","55","70","85"],
+   a:3, e:"Admiralty scale: A=85, B=70, C=55, D=40, E=25, F=45."},
+  {q:"What does the enrichment engine do in its current form?",
+   o:["Calls live VirusTotal API","Performs a deterministic simulation with a live-DNS fallback","Runs a Keras model","Queries Shodan only"],
+   a:1, e:"It's a deterministic simulation derived from the indicator value, attempting real DNS then falling back to a mock IP."},
+  {q:"Which standard is used to export machine-readable threat intelligence?",
+   o:["JSON-LD","STIX 2.1","CSV only","XML-RPC"],
+   a:1, e:"STIX 2.1 (OASIS) bundles indicators, actors, campaigns, techniques and relationships as JSON."},
+  {q:"How are STIX object IDs kept stable across exports?",
+   o:["Random uuid4 each time","uuid5 from a namespace + entity type/id","Sequential integers","SHA-1 of the value"],
+   a:1, e:"uuid5(namespace, 'ioc:<id>') yields the same ID every export, enabling dedupe downstream."},
+  {q:"Which MITRE technique ID means 'Command and Scripting Interpreter'?",
+   o:["T1059","T1566","T1071","T1003"],
+   a:0, e:"T1059 = Execution via interpreters (PowerShell, cmd, Bash). T1566=Phishing, T1071=App Layer Protocol, T1003=Cred Dumping."},
+  {q:"What database does the backend use in production vs dev?",
+   o:["MySQL / MariaDB","Postgres (Docker) / SQLite (fallback)","MongoDB / Redis","Oracle / Excel"],
+   a:1, e:"SQLAlchemy over Postgres in Docker, with SQLite fallback when DATABASE_URL isn't set."},
+  {q:"What library renders the interactive relationship graph?",
+   o:["Cytoscape.js","d3-force","Hand-built SVG, no library","Vis.js"],
+   a:2, e:"A custom SVG implementation with draggable nodes and click-to-inspect, no graph library."},
+  {q:"Which of these is NOT one of the relationship 'verbs' used?",
+   o:["indicates","associated-with","uses","encrypts"],
+   a:3, e:"Verbs are targets, uses, indicates, associated-with, references. 'encrypts' is not used."}
+];
+
+let score=0, answered=new Set();
+function renderQuiz(){
+  const box=document.getElementById('quizbox');
+  box.innerHTML='';
+  QUIZ.forEach((item,i)=>{
+    const d=document.createElement('div'); d.className='q';
+    d.innerHTML='<div class="qt">'+(i+1)+'. '+item.q+'</div>';
+    item.o.forEach((opt,oi)=>{
+      const b=document.createElement('div'); b.className='opt'; b.textContent=opt;
+      b.onclick=()=>choose(i,oi,b,d,item);
+      d.appendChild(b);
+    });
+    const exp=document.createElement('div'); exp.className='exp';
+    exp.id='exp'+i; d.appendChild(exp);
+    box.appendChild(d);
+  });
+}
+function choose(i,oi,b,d,item){
+  if(answered.has(i)) return;
+  answered.add(i);
+  const opts=d.querySelectorAll('.opt');
+  opts.forEach(o=>o.classList.add('sel'));
+  if(oi===item.a){ b.classList.add('right'); score++; }
+  else { b.classList.add('wrong'); opts[item.a].classList.add('right'); }
+  const exp=document.getElementById('exp'+i);
+  exp.textContent='✓ '+item.e; exp.classList.add('show');
+  document.getElementById('score').textContent='Score: '+score+' / '+QUIZ.length;
+}
+function resetQuiz(){ score=0; answered=new Set(); renderQuiz(); document.getElementById('score').textContent='Score: 0 / '+QUIZ.length; }
+renderQuiz();
+
+// active nav highlight
+const links=[...document.querySelectorAll('nav.side a')];
+const secs=links.map(l=>document.querySelector(l.getAttribute('href')));
+window.addEventListener('scroll',()=>{
+  let cur=secs.length-1;
+  for(let i=0;i<secs.length;i++){ if(secs[i]&&secs[i].getBoundingClientRect().top<120) cur=i; }
+  links.forEach(l=>l.classList.remove('active')); links[cur].classList.add('active');
+});
+</script>
+</body>
+</html>

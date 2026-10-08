@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Shield, Eye, Users, Layers, FileText, AlertTriangle, Play } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Shield, Users, Layers, FileText, AlertTriangle, Play } from 'lucide-react';
 
 interface DashboardProps {
   apiBase: string;

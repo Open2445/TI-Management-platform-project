@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { Network, RefreshCw, Layers, Shield, Users, Target, Info } from 'lucide-react';
+import { useEffect, useState, useRef } from 'react';
+import { RefreshCw, Info } from 'lucide-react';
 
 interface RelationshipGraphProps {
   apiBase: string;
@@ -52,11 +52,6 @@ export default function RelationshipGraph({ apiBase }: RelationshipGraphProps) {
 
       // 1. Build Nodes
       const tempNodes: Node[] = [];
-      const width = 800;
-      const height = 450;
-
-      // Arrange nodes in clusters or circles based on type
-      let nodeIdx = 0;
       
       // Actors: Left
       actors.forEach((act: any, idx: number) => {
